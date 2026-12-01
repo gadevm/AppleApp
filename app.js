@@ -10,14 +10,14 @@ let B=null,N=0,AVG=1800,tab='home',cur=-1,els=[],curPg=0,pgSince=0,hlIdx={};
 const page=n=>B.pages[n-B.first],today=()=>new Date().toLocaleDateString('sv'),uid=()=>Math.random().toString(36).slice(2,9);
 const chOf=n=>{for(let i=B.chapters.length-1;i>=0;i--)if(B.chapters[i].s<=n)return i;return 0};
 const readIn=c=>{let k=0;for(let n=c.s;n<=c.e;n++)if(st.read[n])k++;return k};
-const R=()=>Object.keys(st.read).length,pct=x=>Math.round(x*100);
+const R=()=>Object.keys(st.read).filter(n=>n>=B.first&&n<=B.last).length,pct=x=>Math.round(x*100);
 const IC={home:'<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h12"/>',toc:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',notes:'<path d="M6 3h12v18l-6-4-6 4z"/>',more:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'};
 const ic=k=>`<svg class="i" viewBox="0 0 24 24">${IC[k]}</svg>`;
 function applySet(){const s=st.set,r=document.documentElement;r.dataset.theme=s.theme;r.style.setProperty('--fs',s.size+'px');r.style.setProperty('--lh',s.lh);
  r.style.setProperty('--ff',{serif:"Georgia,'Times New Roman',serif",sans:"-apple-system,system-ui,sans-serif",ny:"'New York','Iowan Old Style',Georgia,serif"}[s.font]);
  const m=$('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()||'#faf7f0';$('#rd')&&$('#rd').classList.toggle('just',!!s.just)}
 // ---------- book ----------
-function initBook(b){B=b;N=b.last-b.first+1;b.chapters.forEach((c,i)=>c.e=(b.chapters[i+1]?b.chapters[i+1].s-1:b.last));let ch=0;b.pages.forEach(p=>p.forEach(x=>ch+=x.length));AVG=ch/N}
+function initBook(b){B=b;N=b.last-b.first+1;if(st.pos&&(st.pos.p<b.first||st.pos.p>b.last))st.pos=null;b.chapters.forEach((c,i)=>c.e=(b.chapters[i+1]?b.chapters[i+1].s-1:b.last));let ch=0;b.pages.forEach(p=>p.forEach(x=>ch+=x.length));AVG=ch/N}
 function hlMap(){hlIdx={};st.hl.forEach(h=>(hlIdx[h.p+':'+h.i]??=[]).push(h))}
 async function boot(){applySet();navigator.storage?.persist?.();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
  try{const b=await kv('get','book');if(b){initBook(b);hlMap();return shell()}}catch(e){}welcome()}
@@ -56,7 +56,7 @@ ${Object.entries(gr).map(([k,v])=>`<div style="margin:12px 4px"><div class="t" s
 <div class="gh">Действия</div><button class="btn s" data-a="upto">Отметить прочитанным всё до текущей страницы</button><button class="btn s" data-a="aa">Оформление текста</button><button class="btn s" data-a="exp">Сохранить прогресс в файл</button><label class="btn s">Загрузить прогресс из файла<input type="file" id="pf" accept=".json" hidden></label><label class="btn s">Заменить книгу (book.json)<input type="file" id="bf2" accept=".json" hidden></label><button class="btn s d" data-a="reset">Сбросить отметки прочитанного</button>`}
 document.addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());
  if(e.target.id==='pf'){if(!j.read||!confirm('Заменить текущий прогресс загруженным?'))return;st={...D,...j,set:{...D.set,...j.set}};save();hlMap();applySet();setTab('more');alert('Прогресс загружен')}
- if(e.target.id==='bf2'){if(!j.pages)throw 0;await kv('put','book',j);initBook(j);alert('Книга заменена');setTab('home')}}catch(x){alert('Не удалось прочитать файл')}e.target.value=''});
+ if(e.target.id==='bf2'){if(!j.pages)throw 0;await kv('put','book',j);initBook(j);alert('Книга заменена');save();shell()}}catch(x){alert('Не удалось прочитать файл')}e.target.value=''});
 // ---------- reader ----------
 function para(n,k,x){const t=x[0],tx=x.slice(1),h=hlIdx[n+':'+k];return t==='#'?`<h2 data-pg="${n}" data-i="${k}">${esc(tx)}</h2>`:`<p class="${t==='~'?'c':''}" data-pg="${n}" data-i="${k}">${h?hlHTML(tx,h):esc(tx)}</p>`}
 function hlHTML(t,arr){let p=0,o='';[...arr].sort((a,b)=>a.s-b.s).forEach(h=>{if(h.s<p)return;o+=esc(t.slice(p,h.s))+`<mark data-h="${h.id}" class="c${h.c}${h.n?' n':''}">${esc(t.slice(h.s,h.e))}</mark>`;p=h.e});return o+esc(t.slice(p))}
